@@ -106,6 +106,30 @@ function generateConversionId() {
     return 'CONV-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9).toUpperCase();
 }
 
+// Leer parámetros UTM de la URL (o de sessionStorage si ya se capturaron antes)
+function getUtmParams() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const utmKeys = ['utm_source', 'utm_medium', 'utm_campaign'];
+    const utms = {};
+    utmKeys.forEach(function(key) {
+        const val = urlParams.get(key);
+        if (val) { sessionStorage.setItem(key, val); }
+        utms[key] = sessionStorage.getItem(key) || '';
+    });
+    return utms;
+}
+
+// Enviar datos a Google Sheets via Apps Script
+function sendToGoogleSheets(data) {
+    const appsScriptUrl = 'https://script.google.com/macros/s/AKfycbw5RkAsFLdNT6bzKCDRcWpf8M4Dg33ru0OZZg8nCsDf0DIW29w_wCfx2Kw9O_3F_95m/exec';
+    fetch(appsScriptUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    }).catch(function() {});
+}
+
 // Función para mostrar thank you page
 function showThankYouPage(data) {
     const footerForm = document.querySelector('.footer-form');
@@ -405,6 +429,20 @@ if (contactForm) {
                         });
                     }
                     
+                    // Enviar a Google Sheets
+                    var utms = getUtmParams();
+                    sendToGoogleSheets({
+                        nombre: data.nombre,
+                        email: data.email,
+                        telefono: data.telefono,
+                        proyecto: 'Altos de Osorno',
+                        plan: formData.get('tiempo_compra') || '',
+                        utm_source: utms.utm_source,
+                        utm_medium: utms.utm_medium,
+                        utm_campaign: utms.utm_campaign,
+                        origen: 'Formulario Contacto'
+                    });
+
                     // Mostrar thank you page
                     showThankYouPage(data);
                     
@@ -663,6 +701,20 @@ function setupWhatsApp() {
                     origen: 'Formulario WhatsApp'
                 })
             }).catch(() => {});
+
+            // Enviar a Google Sheets
+            var utmsWs = getUtmParams();
+            sendToGoogleSheets({
+                nombre: nombre,
+                email: email,
+                telefono: telefonoFormato,
+                proyecto: 'Altos de Osorno',
+                plan: document.getElementById('ws-tiempo-compra') ? document.getElementById('ws-tiempo-compra').value : '',
+                utm_source: utmsWs.utm_source,
+                utm_medium: utmsWs.utm_medium,
+                utm_campaign: utmsWs.utm_campaign,
+                origen: 'Formulario WhatsApp'
+            });
             
             // Abrir WhatsApp
             window.open(enlaceWhatsApp, '_blank');
